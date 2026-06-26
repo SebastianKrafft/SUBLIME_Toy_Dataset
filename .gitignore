@@ -1,0 +1,5 @@
+results/
+results_synthetic/sublime_*/
+__pycache__/
+*.pyc
+*.orig
