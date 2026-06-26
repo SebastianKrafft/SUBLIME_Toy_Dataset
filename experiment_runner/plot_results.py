@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import argparse
@@ -12,11 +11,12 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
 
+# ------------------------------------------------------------------ style ---
 COLORS = {
-    "sublime":   "#2166ac",
-    "knn":       "#d73027",
-    "random":    "#999999",
-    "adj_true":  "#1a9641",
+    "sublime":   "#2166ac",   # blue
+    "knn":       "#d73027",   # red
+    "random":    "#999999",   # grey
+    "adj_true":  "#1a9641",   # green
 }
 LINESTYLES = {
     "sublime":   "-",
@@ -31,7 +31,10 @@ LABELS = {
     "adj_true":  "Planted $A^*$ (ceiling)",
 }
 
+# ---------------------------------------------------------------- helpers ---
+
 def _get(preset_key: str, method: str, metric: str, summary: dict) -> list[float]:
+    """Return per-trial values (SUBLIME) or single value (reference methods)."""
     entry = summary["presets"].get(preset_key)
     if entry is None:
         return []
@@ -49,6 +52,7 @@ def _mean_std(vals: list[float]):
 
 
 def _plot_line(ax, xs, ys_by_seed: list[list[float]], method: str, **kw):
+    """Plot mean±std across seeds for one method."""
     means, stds = [], []
     for vals in ys_by_seed:
         m, s = _mean_std(vals)
@@ -62,7 +66,10 @@ def _plot_line(ax, xs, ys_by_seed: list[list[float]], method: str, **kw):
                         color=COLORS[method], alpha=0.12)
 
 
+# ------------------------------------------------------------- figure 1 ----
+
 ALPHA_PRESETS = [
+    # (preset_name, alpha_value)   — mu=2.0 throughout; order x-axis left→right
     ("decoy",   0.0),
     ("weak",    0.3),
     ("partial", 0.6),
@@ -83,6 +90,7 @@ def figure_alpha_sweep(summary: dict, out_dir: str, fmt: str, dpi: int) -> None:
         for method in ["adj_true", "sublime", "knn", "random"]:
             ys_by_seed = []
             for preset, _ in ALPHA_PRESETS:
+                # aggregate over seeds
                 vals_this_preset = []
                 for seed in SEEDS:
                     key = f"{preset}/seed{seed}"
@@ -99,22 +107,26 @@ def figure_alpha_sweep(summary: dict, out_dir: str, fmt: str, dpi: int) -> None:
                              "partial\n(α=0.6)", "aligned\n(α=1)"], fontsize=10)
         ax.grid(True, ls=":", alpha=0.4)
         if ax is axes[0]:
-            ax.axhline(1 / 3, color="k", ls=":", lw=0.8, alpha=0.5, label="chance (1/C)")
+            ax.axhline(1 / 3, color="k", ls=":", lw=0.8, alpha=0.5)
         else:
-            ax.axhline(0.5, color="k", ls=":", lw=0.8, alpha=0.5, label="chance (0.5)")
+            ax.axhline(0.5, color="k", ls=":", lw=0.8, alpha=0.5)
 
-    axes[1].legend(loc="lower right", fontsize=9, framealpha=0.9)
+    handles, labels = axes[1].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", bbox_to_anchor=(0.5, -0.04),
+               ncol=len(handles), fontsize=9, framealpha=0.9)
     fig.suptitle(
         "SUBLIME structure recovery vs. feature–structure alignment (μ = 2)\n"
         r"Can SUBLIME learn beyond its feature-kNN seed?  (n=900, C=3, d=64, 3 seeds)",
         fontsize=12, y=1.01,
     )
-    fig.tight_layout()
+    fig.tight_layout(rect=[0, 0.1, 1, 1])
     path = os.path.join(out_dir, f"alpha_sweep.{fmt}")
     fig.savefig(path, dpi=dpi, bbox_inches="tight")
     plt.close(fig)
     print(f"  wrote {path}")
 
+
+# ------------------------------------------------------------- figure 2 ----
 
 MU_PRESETS = [
     ("noise",   0.0),
@@ -147,20 +159,26 @@ def figure_mu_sweep(summary: dict, out_dir: str, fmt: str, dpi: int) -> None:
                             fontsize=10)
         ax.grid(True, ls=":", alpha=0.4)
 
-    axes[0].legend(loc="upper left", fontsize=9, framealpha=0.9)
+    handles, labels = axes[1].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", bbox_to_anchor=(0.5, -0.04),
+               ncol=len(handles), fontsize=9, framealpha=0.9)
     fig.suptitle(
         "SUBLIME structure recovery vs. feature SNR  (α = 1, features aligned to communities)\n"
         r"Does the kNN seed already explain the gain?  (n=900, C=3, d=64, 3 seeds)",
         fontsize=12, y=1.01,
     )
-    fig.tight_layout()
+    fig.tight_layout(rect=[0, 0.1, 1, 1])
     path = os.path.join(out_dir, f"mu_sweep.{fmt}")
     fig.savefig(path, dpi=dpi, bbox_inches="tight")
     plt.close(fig)
     print(f"  wrote {path}")
 
 
+# ------------------------------------------------------------- figure 3 ----
+# Downstream accuracy vs. intra-frac scatter (structure quality vs utility)
+
 def figure_scatter_utility(summary: dict, out_dir: str, fmt: str, dpi: int) -> None:
+    """Scatter: downstream test accuracy (y) vs structure intra_frac (x)."""
     fig, ax = plt.subplots(figsize=(6.5, 5))
     cmap = plt.get_cmap("plasma")
     alphas_all = sorted({d.get("alpha") for d in summary["presets"].values()})
@@ -193,8 +211,11 @@ def figure_scatter_utility(summary: dict, out_dir: str, fmt: str, dpi: int) -> N
     print(f"  wrote {path}")
 
 
+# ------------------------------------------------------------------ main ---
+
 def main():
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--summary",  default="results/metrics_summary.json")
     ap.add_argument("--out_dir",  default="results/figures")
     ap.add_argument("--format",   default="png", choices=["png", "pdf"])
